@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maths Blast! – Times Tables 2s, 5s & 10s</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d0122;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,sans-serif}
+#gw{background:#1a0533;width:100%;max-width:560px;min-height:620px;border-radius:20px;overflow:hidden;position:relative;user-select:none}
+#stars-bg{position:absolute;inset:0;pointer-events:none}
+#hud{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;position:relative;z-index:10}
+.hud-pill{background:rgba(255,255,255,0.12);border-radius:20px;padding:6px 14px;color:#fff;font-size:14px;font-weight:500}
+.hud-pill span{font-size:18px;font-weight:500}
+#arena{position:relative;height:340px;overflow:hidden}
+#question-zone{text-align:center;padding:10px 20px 0;position:relative;z-index:10}
+#q-bubble{background:#7F77DD;border-radius:20px;display:inline-block;padding:14px 28px;color:#EEEDFE;font-size:28px;font-weight:600;letter-spacing:0.02em;margin-bottom:8px;animation:pop 0.3s cubic-bezier(.36,.07,.19,.97)}
+@keyframes pop{0%{transform:scale(0.7)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+#hint{color:rgba(255,255,255,0.55);font-size:13px;min-height:18px}
+.balloon{position:absolute;bottom:-120px;cursor:pointer;transition:transform 0.1s;z-index:8}
+.balloon:hover{transform:scale(1.1)}
+.balloon:active{transform:scale(0.93)}
+.rocket{position:absolute;bottom:-80px;cursor:pointer;transition:transform 0.1s;z-index:8}
+.rocket:hover{transform:scale(1.12)}
+.rocket:active{transform:scale(0.9)}
+.star-obj{position:absolute;bottom:-100px;cursor:pointer;z-index:8;transition:transform 0.1s}
+.star-obj:hover{transform:scale(1.15) rotate(10deg)}
+#feedback-anim{position:absolute;inset:0;z-index:20;pointer-events:none;display:flex;align-items:center;justify-content:center}
+.fb-text{font-size:52px;font-weight:600;opacity:0;transform:scale(0.5)}
+.fb-text.show{animation:fbpop 0.7s forwards}
+@keyframes fbpop{0%{opacity:0;transform:scale(0.5)}30%{opacity:1;transform:scale(1.2)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
+.particle{position:absolute;border-radius:50%;pointer-events:none;z-index:15}
+#bottom-bar{background:rgba(0,0,0,0.3);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:10}
+#lives{display:flex;gap:6px}
+#progress-dots{display:flex;gap:5px}
+.pdot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,0.2)}
+.pdot.done-ok{background:#97C459}
+.pdot.done-bad{background:#E24B4A}
+.pdot.active{background:#FAC775;animation:pulse 0.8s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.3)}}
+#end-screen{display:none;position:absolute;inset:0;background:#1a0533;z-index:30;flex-direction:column;align-items:center;justify-content:center;border-radius:20px}
+#end-screen.show{display:flex}
+.end-title{font-size:32px;font-weight:600;color:#fff;margin-bottom:8px}
+.end-score{font-size:72px;font-weight:700;margin:12px 0}
+.end-msg{font-size:16px;color:rgba(255,255,255,0.7);margin-bottom:28px;text-align:center;max-width:320px;line-height:1.5}
+.play-again{background:#7F77DD;border:none;color:#fff;font-size:18px;font-weight:600;padding:14px 36px;border-radius:30px;cursor:pointer;transition:transform 0.1s}
+.play-again:hover{transform:scale(1.05)}
+.play-again:active{transform:scale(0.96)}
+#start-screen{position:absolute;inset:0;background:#1a0533;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:20px}
+.start-title{font-size:38px;font-weight:700;color:#FAC775;margin-bottom:6px;text-align:center}
+.start-sub{color:rgba(255,255,255,0.65);font-size:15px;margin-bottom:32px;text-align:center;line-height:1.6}
+.start-btn{background:#5DCAA5;border:none;color:#04342C;font-size:20px;font-weight:700;padding:14px 44px;border-radius:30px;cursor:pointer;transition:transform 0.1s}
+.start-btn:hover{transform:scale(1.05)}
+.start-btn:active{transform:scale(0.97)}
+</style>
+</head>
+<body>
+<div id="gw">
+  <canvas id="stars-bg"></canvas>
+
+  <div id="start-screen">
+    <div style="font-size:64px;margin-bottom:10px">🚀</div>
+    <div class="start-title">Maths Blast!</div>
+    <div class="start-sub">Pop the balloon with the right answer!<br>Times tables: 2s, 5s and 10s</div>
+    <button class="start-btn" onclick="startGame()">Let's go!</button>
+  </div>
+
+  <div id="end-screen">
+    <div id="end-trophy" style="font-size:72px;margin-bottom:8px"></div>
+    <div class="end-title">Quiz complete!</div>
+    <div class="end-score" id="end-score-txt"></div>
+    <div class="end-msg" id="end-msg-txt"></div>
+    <button class="play-again" onclick="startGame()">Play again!</button>
+  </div>
+
+  <div id="hud">
+    <div class="hud-pill">Score <span id="score-disp">0</span></div>
+    <div class="hud-pill" id="streak-pill">🔥 <span id="streak-disp">0</span></div>
+    <div class="hud-pill">Q <span id="q-num">1</span>/10</div>
+  </div>
+
+  <div id="question-zone">
+    <div id="q-bubble">3 × 5 = ?</div>
+    <div id="hint"></div>
+  </div>
+
+  <div id="arena">
+    <div id="feedback-anim"><div class="fb-text" id="fb-txt"></div></div>
+  </div>
+
+  <div id="bottom-bar">
+    <div id="lives"></div>
+    <div id="progress-dots"></div>
+  </div>
+</div>
+
+<script>
+const COLS=['#D4537E','#378ADD','#EF9F27','#1D9E75','#7F77DD','#D85A30'];
+const TCOLS=['#FBEAF0','#E6F1FB','#FAEEDA','#E1F5EE','#EEEDFE','#FAECE7'];
+const TOTAL=10;
+let questions=[],current=0,score=0,lives=3,streak=0,results=[],animating=false,balloonObjs=[],rAF=null;
+
+function randInt(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)];}
+
+function buildQuestions(){
+  const tables=[2,5,10];
+  const qs=[];
+  const types=['mult','mult','div','missing'];
+  for(let i=0;i<TOTAL;i++){
+    const t=pick(tables),b=randInt(2,12),type=pick(types);
+    const prod=t*b;
+    if(type==='mult') qs.push({stem:`${t} × ${b} = ?`,ans:prod,hint:`${t} groups of ${b}`});
+    else if(type==='div') qs.push({stem:`${prod} ÷ ${t} = ?`,ans:b,hint:`Share ${prod} into ${t} groups`});
+    else qs.push({stem:`${t} × ? = ${prod}`,ans:b,hint:`What goes in the box?`});
+  }
+  return shuffle(qs);
+}
+
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}
+  return arr;
+}
+
+function makeDistractors(ans){
+  const pool=new Set([ans]);
+  const cands=[ans+ans,Math.max(1,ans-1),ans+1,ans+2,Math.max(1,ans-2),ans+5,Math.max(1,ans-5),ans*2,Math.max(1,Math.round(ans/2)),ans+10,Math.max(1,ans-10)];
+  for(const c of shuffle(cands)){if(c>0&&c!==ans){pool.add(c);}if(pool.size===4)break;}
+  while(pool.size<4){pool.add(ans+randInt(3,15));}
+  return shuffle([...pool]);
+}
+
+function drawStars(){
+  const cv=document.getElementById('stars-bg');
+  const gw=document.getElementById('gw');
+  const w=gw.offsetWidth,h=gw.offsetHeight;
+  cv.width=w;cv.height=h;
+  const ctx=cv.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  for(let i=0;i<90;i++){
+    const x=Math.random()*w,y=Math.random()*h,r=Math.random()*1.8+0.3;
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,255,255,${Math.random()*0.6+0.2})`;ctx.fill();
+  }
+}
+
+function makeBalloonSVG(color,tcolor,num,type){
+  if(type==='rocket'){
+    return `<svg width="62" height="90" viewBox="0 0 62 90">
+      <ellipse cx="31" cy="38" rx="18" ry="28" fill="${color}"/>
+      <polygon points="31,4 44,30 18,30" fill="${tcolor}"/>
+      <polygon points="13,55 3,75 23,65" fill="${color}"/>
+      <polygon points="49,55 59,75 39,65" fill="${color}"/>
+      <rect x="24" y="60" width="14" height="14" rx="4" fill="rgba(0,0,0,0.2)"/>
+      <text x="31" y="45" text-anchor="middle" dominant-baseline="middle" fill="${tcolor}" font-size="17" font-weight="600" font-family="system-ui,sans-serif">${num}</text>
+    </svg>`;
+  } else if(type==='star'){
+    return `<svg width="72" height="72" viewBox="0 0 72 72">
+      <polygon points="36,4 42,26 66,26 48,40 55,62 36,50 17,62 24,40 6,26 30,26" fill="${color}"/>
+      <text x="36" y="38" text-anchor="middle" dominant-baseline="middle" fill="${tcolor}" font-size="17" font-weight="600" font-family="system-ui,sans-serif">${num}</text>
+    </svg>`;
+  } else {
+    return `<svg width="64" height="84" viewBox="0 0 64 84">
+      <ellipse cx="32" cy="32" rx="28" ry="32" fill="${color}"/>
+      <path d="M28,64 Q32,76 36,64" stroke="${color}" stroke-width="3" fill="none"/>
+      <polygon points="32,75 28,68 36,68" fill="${color}"/>
+      <ellipse cx="22" cy="22" rx="7" ry="9" fill="rgba(255,255,255,0.2)"/>
+      <text x="32" y="36" text-anchor="middle" dominant-baseline="middle" fill="${tcolor}" font-size="20" font-weight="600" font-family="system-ui,sans-serif">${num}</text>
+    </svg>`;
+  }
+}
+
+function launchBalloons(opts){
+  const arena=document.getElementById('arena');
+  arena.querySelectorAll('.balloon,.rocket,.star-obj').forEach(e=>e.remove());
+  balloonObjs=[];
+  const types=['balloon','balloon','rocket','star'];
+  const w=arena.offsetWidth;
+  const positions=shuffle([0.10,0.32,0.57,0.78]);
+
+  opts.forEach((val,i)=>{
+    const ci=i%COLS.length;
+    const color=COLS[ci],tcolor=TCOLS[ci];
+    const type=types[i%types.length];
+    const el=document.createElement('div');
+    el.className=type==='rocket'?'rocket':type==='star'?'star-obj':'balloon';
+    const startX=w*positions[i]-32;
+    el.style.left=startX+'px';
+    el.style.bottom='-120px';
+    el.innerHTML=makeBalloonSVG(color,tcolor,val,type);
+    const speed=0.9+Math.random()*0.5;
+    const sway=18+Math.random()*14;
+    const phase=Math.random()*Math.PI*2;
+    const obj={el,val,x:startX,y:-120,speed,sway,phase,t:0};
+    arena.appendChild(el);
+    balloonObjs.push(obj);
+    el.addEventListener('click',()=>handlePick(val));
+    el.addEventListener('touchend',(e)=>{e.preventDefault();handlePick(val);},{passive:false});
+  });
+  animateBalloons();
+}
+
+function animateBalloons(){
+  if(rAF)cancelAnimationFrame(rAF);
+  const arena=document.getElementById('arena');
+  const arenaH=arena.offsetHeight;
+  function frame(){
+    let allLanded=true;
+    balloonObjs.forEach(obj=>{
+      obj.t+=0.016;
+      obj.y+=obj.speed;
+      if(obj.y<arenaH-110){
+        allLanded=false;
+        const swayX=Math.sin(obj.t*1.2+obj.phase)*obj.sway;
+        obj.el.style.bottom=obj.y+'px';
+        obj.el.style.left=(obj.x+swayX)+'px';
+      } else {
+        obj.el.style.bottom=(arenaH-110)+'px';
+        obj.el.style.left=obj.x+'px';
+      }
+    });
+    if(!allLanded) rAF=requestAnimationFrame(frame);
+  }
+  rAF=requestAnimationFrame(frame);
+}
+
+function handlePick(val){
+  if(animating)return;
+  const q=questions[current];
+  const arena=document.getElementById('arena');
+  if(rAF){cancelAnimationFrame(rAF);rAF=null;}
+  if(val===q.ans){
+    score+=streak>=2?150:100;
+    streak++;
+    results.push(true);
+    showFeedback('✓',true);
+    spawnParticles(arena,true);
+    popBalloon(val,true);
+  } else {
+    lives--;
+    streak=0;
+    results.push(false);
+    showFeedback('✗',false);
+    popBalloon(val,false);
+    highlightCorrect(q.ans);
+  }
+  updateHUD();
+  animating=true;
+  setTimeout(()=>{
+    animating=false;
+    current++;
+    if(current>=TOTAL||lives<=0){showEnd();}
+    else{loadQuestion();}
+  },900);
+}
+
+function popBalloon(val,correct){
+  const obj=balloonObjs.find(o=>o.val===val);
+  if(!obj)return;
+  obj.el.style.transition='transform 0.2s,opacity 0.3s';
+  obj.el.style.transform=correct?'scale(1.5)':'scale(0.2)';
+  obj.el.style.opacity='0';
+}
+
+function highlightCorrect(ans){
+  const obj=balloonObjs.find(o=>o.val===ans);
+  if(!obj)return;
+  obj.el.style.transition='transform 0.15s';
+  obj.el.style.transform='scale(1.25)';
+  setTimeout(()=>{obj.el.style.transform='scale(1)';},400);
+}
+
+function spawnParticles(parent,good){
+  const colors=good?['#FAC775','#97C459','#5DCAA5','#ED93B1','#7F77DD']:['#E24B4A','#F09595'];
+  for(let i=0;i<(good?20:6);i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    const sz=randInt(6,14);
+    p.style.cssText=`width:${sz}px;height:${sz}px;background:${pick(colors)};left:${randInt(15,85)}%;top:${randInt(20,70)}%;opacity:1;transition:transform 0.8s,opacity 0.8s;position:absolute;border-radius:50%;z-index:15;pointer-events:none`;
+    parent.appendChild(p);
+    requestAnimationFrame(()=>{
+      const dx=(Math.random()-0.5)*180,dy=-randInt(60,180);
+      p.style.transform=`translate(${dx}px,${dy}px) rotate(${randInt(0,360)}deg)`;
+      p.style.opacity='0';
+    });
+    setTimeout(()=>p.remove(),900);
+  }
+}
+
+function showFeedback(text,good){
+  const el=document.getElementById('fb-txt');
+  el.textContent=text;
+  el.style.color=good?'#97C459':'#E24B4A';
+  el.style.fontSize=good?'80px':'68px';
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+
+function updateHUD(){
+  document.getElementById('score-disp').textContent=score;
+  document.getElementById('streak-disp').textContent=streak;
+  document.getElementById('streak-pill').style.background=streak>=3?'rgba(239,159,39,0.35)':'rgba(255,255,255,0.12)';
+  const lv=document.getElementById('lives');
+  lv.innerHTML='';
+  for(let i=0;i<3;i++){
+    lv.innerHTML+=`<svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 21s-9-6-9-12a6 6 0 0 1 9-5.2A6 6 0 0 1 21 9c0 6-9 12-9 12z" fill="${i<lives?'#E24B4A':'rgba(255,255,255,0.15)'}" /></svg>`;
+  }
+  const pd=document.getElementById('progress-dots');
+  pd.innerHTML='';
+  for(let i=0;i<TOTAL;i++){
+    let cls='pdot';
+    if(i<results.length) cls+=results[i]?' done-ok':' done-bad';
+    else if(i===current) cls+=' active';
+    pd.innerHTML+=`<div class="${cls}"></div>`;
+  }
+}
+
+function loadQuestion(){
+  if(current>=TOTAL){showEnd();return;}
+  const q=questions[current];
+  const qb=document.getElementById('q-bubble');
+  qb.textContent=q.stem;
+  qb.style.animation='none';
+  void qb.offsetWidth;
+  qb.style.animation='pop 0.3s cubic-bezier(.36,.07,.19,.97)';
+  document.getElementById('hint').textContent=q.hint;
+  document.getElementById('q-num').textContent=current+1;
+  updateHUD();
+  launchBalloons(makeDistractors(q.ans));
+}
+
+function showEnd(){
+  if(rAF){cancelAnimationFrame(rAF);rAF=null;}
+  const es=document.getElementById('end-screen');
+  const st=results.filter(Boolean).length;
+  document.getElementById('end-score-txt').textContent=`${st} / ${TOTAL}`;
+  document.getElementById('end-score-txt').style.color=st>=8?'#97C459':st>=5?'#FAC775':'#E24B4A';
+  let msg,trophy;
+  if(st>=9){msg='Incredible! You really know your times tables!';trophy='🏆';}
+  else if(st>=7){msg='Great work! Keep practising and you\'ll get full marks!';trophy='🌟';}
+  else if(st>=5){msg='Good effort! Keep going — practice makes perfect!';trophy='⭐';}
+  else{msg='Keep practising your 2s, 5s and 10s — you\'ll get there!';trophy='💪';}
+  document.getElementById('end-trophy').textContent=trophy;
+  document.getElementById('end-msg-txt').textContent=msg;
+  es.classList.add('show');
+}
+
+function startGame(){
+  questions=buildQuestions();
+  current=0;score=0;lives=3;streak=0;results=[];animating=false;
+  document.getElementById('end-screen').classList.remove('show');
+  document.getElementById('start-screen').style.display='none';
+  drawStars();
+  loadQuestion();
+}
+
+window.addEventListener('resize',drawStars);
+drawStars();
+</script>
+</body>
+</html>
